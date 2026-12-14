@@ -134,7 +134,7 @@ ${canEdit?`<form class="row priceForm" data-code="${esc(p.code)}"><input type="n
 ${nut?`${isEst?`<p><b>⚠️ ${l.est}</b></p>`:""}<table><tr><td><b>${l.nut} ${l.per} <bdi>${esc(lang==="he"?(d.per||p.per||"100 גרם"):(d.per||p.per||"100 גרם").replace("גרם",lang==="ar"?"غم":"g").replace('מ"ל',lang==="ar"?"مل":"ml"))}</bdi></b></td><td></td></tr>${nut.map(v=>{const r=nutRow(v);return `<tr><td dir="auto">${esc(r[0])}</td><td><bdi>${esc(r[1])}</bdi></td></tr>`}).join("")}</table>`:`<p>${t("nonut")}</p>`}
 <p><b>${t("ingh")}</b></p><p dir="auto">${esc(d.i)||t("check")}</p>
 ${line(l.al,d.a)}${line(l.may,d.m)}${line(l.mark,d.h?.join(", "))}${line(l.brand,d.b)}${line(l.size,d.s)}${line(l.type,d.t)}${line(l.kosher,d.k)}${line(l.country,d.c)}
-${d.src?`<p><small>${l.src} ${d.src==="O"?"Open Food Facts":"Shufersal"}. ${l.warn}</small></p>`:""}
+${d.src?`<p><small>${l.src} ${d.src==="O"?"Open Food Facts":d.src==="B"?"Shufersal, Open Food Facts":"Shufersal"}. ${l.warn}</small></p>`:""}
 <small>${t("barcode")}: ${p.code.startsWith("own-")?"none":esc(p.code)}</small></div>`}
 function matches(q){const w=q.toLowerCase().split(/\s+/).filter(Boolean);return p=>{const t=(p.name+" "+p.brand+" "+p.code).toLowerCase();return w.every(x=>t.includes(x))}}
 function render(){
