@@ -35,6 +35,9 @@ h1,h2{color:var(--green)}
 #tabs button[aria-pressed="true"]{background:var(--green);color:#fff}
 .item,.panel{border-top:5px solid var(--accent)}
 .price{color:var(--accent)}
+.pic{width:100%;aspect-ratio:1;object-fit:contain;background:#fff;border-radius:8px}
+.panel .pic{display:block;max-width:320px;margin:0 auto 10px}
+.pic.nopic{object-fit:scale-down;padding:18%;opacity:.25}
 footer{background:#141414;color:var(--yellow);border-radius:12px;padding:14px;margin-block-start:20px;text-align:center;font-weight:700}
 footer span{user-select:all;unicode-bidi:isolate;direction:ltr;display:inline-block}
 body{background:var(--accent)}
@@ -86,7 +89,7 @@ input:focus-visible,button:focus-visible{outline-color:var(--yellow)}
 <form class="row" id="ask"><input id="text" data-p="ask"><button class="primary" id="send" data-t="send"></button></form>
 <small data-t="note"></small>
 </section>
-<footer><a href="tel:046262602" style="color:inherit;text-decoration:none">📞</a> <span>04-6262602</span></footer>
+<footer><a href="tel:046262602" style="color:inherit;text-decoration:none">📞</a> <span>04-6262602</span><br><small>Photos: Speed Market online store · <a href="https://world.openfoodfacts.org" style="color:inherit">Open Food Facts</a> (CC BY-SA)</small></footer>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
 <script>
@@ -102,10 +105,20 @@ function rebuild(){P=[...mine,...base];byCode=new Map(P.map(p=>[p.code,p]));rend
 const priced=p=>prices[p.code]&&typeof prices[p.code].v==="number";
 const price=p=>priced(p)?"₪"+prices[p.code].v.toFixed(2)+(prices[p.code].kg?" "+t("perkg"):""):t("noprice");
 const val=(v,u)=>v?esc(v)+" "+u:"Not listed";
+const SHOP="https://www.super-market.co.il/images/uploaded/",NOPIC="logo-round.png";
+let pics={};
+const off=new Map();
+function pic(p){
+const f=pics[p.code],n=esc(p.name);
+if(f)return `<img class="pic" loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${SHOP}${encodeURIComponent(f)}" alt="${n}" onerror="this.onerror=null;this.src=NOPIC;this.classList.add('nopic')">`;
+return `<img class="pic nopic" src="${NOPIC}" alt="" data-off="${/^\d{8,14}$/.test(p.code)?p.code:""}">`}
+function offPic(code){if(!off.has(code))off.set(code,fetch("https://world.openfoodfacts.org/api/v2/product/"+code+".json?fields=image_front_small_url").then(r=>{if(!r.ok&&r.status!==404){off.delete(code);return ""}return r.json().then(j=>j.product?.image_front_small_url||"")}).catch(()=>{off.delete(code);return ""}));return off.get(code)}
+const seen=new IntersectionObserver(es=>{for(const e of es){if(!e.isIntersecting)continue;const i=e.target;seen.unobserve(i);offPic(i.dataset.off).then(u=>{if(u.startsWith("https://")){i.src=u;i.classList.remove("nopic")}})}},{rootMargin:"200px"});
+const watch=()=>document.querySelectorAll('img[data-off]:not([data-off=""])').forEach(i=>seen.observe(i));
 function card(p){
 const rows=[["Calories",val(p.kcal,"kcal")],["Sugar",val(p.sugar,"g")],["Protein",val(p.protein,"g")],["Fat",val(p.fat,"g")]];
 const x=prices[p.code]||{};
-return `<div class="panel"><div class="dept" style="color:var(--${DEPT[p.dept]})">${t(p.dept)}</div><h2 dir="auto">${esc(p.name)}</h2><div dir="auto" class="sub">${esc(p.brand)}</div><div class="price">${price(p)}</div>${prices[p.code]?.deal?`<div dir="rtl"><b>מבצע:</b> ${esc(prices[p.code].deal)}</div>`:""}
+return `<div class="panel">${pic(p)}<div class="dept" style="color:var(--${DEPT[p.dept]})">${t(p.dept)}</div><h2 dir="auto">${esc(p.name)}</h2><div dir="auto" class="sub">${esc(p.brand)}</div><div class="price">${price(p)}</div>${prices[p.code]?.deal?`<div dir="rtl"><b>מבצע:</b> ${esc(prices[p.code].deal)}</div>`:""}
 ${canEdit?`<form class="row priceForm" data-code="${esc(p.code)}"><input type="number" step="0.01" min="0" name="v" placeholder="Your price ₪" aria-label="Your price" value="${typeof x.v==="number"?x.v:""}"><select name="kg" aria-label="Price unit"><option value="">per item</option><option value="1"${x.kg?" selected":""}>per kg</option></select><button class="primary">Save</button><span role="status"></span></form>`:""}
 ${[p.kcal,p.sugar,p.protein,p.fat].some(Boolean)?`<table><tr><td><b>Nutrition ${p.per?"per 100 "+(p.per.includes("גרם")?"g":"ml"):""}</b></td><td></td></tr>${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("")}</table>`:`<p>${t("nonut")}</p>`}
 <p><b>${t("ingh")}</b></p><p dir="auto">${esc(p.ing)||t("check")}</p>
@@ -119,10 +132,10 @@ $("count").textContent=P.length.toLocaleString()+" "+t("count");
 $("filters").innerHTML=["all","B","S","K"].map(k=>`<button data-k="${k}" aria-pressed="${k===dept}">${t(k)}</button>`).join("");
 const m=matches($("q").value);
 const found=P.filter(p=>(dept==="all"||(dept==="none"?!priced(p):p.dept===dept))&&m(p));
-$("list").innerHTML=found.slice(0,shown).map(p=>`<button class="item" data-code="${esc(p.code)}"><span class="dept" style="color:var(--${DEPT[p.dept]})">${t(p.dept)}</span><b dir="auto">${esc(p.name)}</b><small dir="auto">${esc(p.brand)}</small><span class="price">${price(p)}</span></button>`).join("")||`<p>${t("none")}</p>`;
-$("more").hidden=found.length<=shown}
+$("list").innerHTML=found.slice(0,shown).map(p=>`<button class="item" data-code="${esc(p.code)}">${pic(p)}<span class="dept" style="color:var(--${DEPT[p.dept]})">${t(p.dept)}</span><b dir="auto">${esc(p.name)}</b><small dir="auto">${esc(p.brand)}</small><span class="price">${price(p)}</span></button>`).join("")||`<p>${t("none")}</p>`;
+$("more").hidden=found.length<=shown;watch()}
 function refreshCards(){if(document.activeElement?.closest(".priceForm"))return;for(const id of ["detail","scanResult"]){const el=$(id),f=el.querySelector(".priceForm")||el.firstElementChild;const c=el.dataset.code;if(f&&c&&byCode.has(c))el.innerHTML=card(byCode.get(c))}}
-function show(id,p){$(id).dataset.code=p?p.code:"";$(id).innerHTML=p?card(p):""}
+function show(id,p){$(id).dataset.code=p?p.code:"";$(id).innerHTML=p?card(p):"";watch()}
 $("filters").onclick=e=>{const k=e.target.dataset.k;if(!k)return;dept=k;shown=60;show("detail");render()};
 $("q").oninput=()=>{shown=60;show("detail");render()};
 $("more").onclick=()=>{shown+=60;render()};
@@ -149,6 +162,7 @@ $("tabs").addEventListener("click",e=>{if(e.target.dataset.v!=="scan")stopCam()}
 try{base=(await (await fetch("products.json")).json()).map(make)}
 catch{$("count").textContent=t("load");return}
 try{const r=await fetch("prices.csv",{cache:"no-store"});if(r.ok)for(const line of (await r.text()).split("\n")){const [c,v,u,deal]=line.split(/[,;\t]/).map(x=>x.trim());if(c&&v&&+v>=0)prices[c]={v:+v,kg:/^(kg|ק)/i.test(u||""),deal:deal||""}}}catch{}
+try{const r=await fetch("pictures.json");if(r.ok)pics=await r.json()}catch{}
 rebuild()})();
 
 const CHAT_URL="https://scan-and-ask-chat.danieldahany.workers.dev/";
