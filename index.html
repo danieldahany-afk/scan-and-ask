@@ -74,7 +74,7 @@ const rows=[["Calories",val(p.kcal,"kcal")],["Sugar",val(p.sugar,"g")],["Protein
 const x=prices[p.code]||{};
 return `<div class="panel"><div class="dept" style="color:var(--${DEPT[p.dept][1]})">${DEPT[p.dept][0]}</div><h2 dir="auto">${esc(p.name)}</h2><div dir="auto" class="sub">${esc(p.brand)}</div><div class="price">${price(p)}</div>
 ${canEdit?`<form class="row priceForm" data-code="${esc(p.code)}"><input type="number" step="0.01" min="0" name="v" placeholder="Your price ₪" aria-label="Your price" value="${typeof x.v==="number"?x.v:""}"><select name="kg" aria-label="Price unit"><option value="">per item</option><option value="1"${x.kg?" selected":""}>per kg</option></select><button class="primary">Save</button><span role="status"></span></form>`:""}
-<table><tr><td><b>Nutrition ${p.per?"per 100 "+(p.per.includes("גרם")?"g":"ml"):""}</b></td><td></td></tr>${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("")}</table>
+${[p.kcal,p.sugar,p.protein,p.fat].some(Boolean)?`<table><tr><td><b>Nutrition ${p.per?"per 100 "+(p.per.includes("גרם")?"g":"ml"):""}</b></td><td></td></tr>${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("")}</table>`:"<p>Sugar and calories: not listed yet.</p>"}
 <p><b>Ingredients and allergens</b></p><p dir="auto">${esc(p.ing)||"Not listed. Check the package."}</p>
 ${p.type?`<p dir="auto">${esc(p.type)}</p>`:""}${p.kosher?`<p dir="auto"><b>Kosher:</b> ${esc(p.kosher)}</p>`:""}
 <small>Barcode: ${p.code.startsWith("own-")?"none":esc(p.code)}</small></div>`}
