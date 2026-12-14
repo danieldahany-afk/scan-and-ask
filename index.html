@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>body{margin:0}[hidden]{display:none!important}</style>
+<title>Scan and ask</title>
+<meta name="claude:search" content="A red shop app for a butcher, supermarket and bakery. Customers browse products with barcodes, ingredients and nutrition, scan a barcode from a photo and chat with an AI helper. The owner types in prices.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* one column: header, tabs, then the active view */
+:root{--bg:#fdf4f3;--card:#fff;--fg:#2a1414;--mute:#7a5555;--line:#eccfcc;--accent:#c4141f;--on:#fff;--butcher:#8f1630;--market:#c4141f;--bakery:#8a5a0b}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#170c0c;--card:#241414;--fg:#fbeceb;--mute:#c9a3a1;--line:#4a2a2a;--accent:#ff6b6b;--on:#240505;--butcher:#ff93ac;--market:#ff6b6b;--bakery:#e5b25c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#170c0c;--card:#241414;--fg:#fbeceb;--mute:#c9a3a1;--line:#4a2a2a;--accent:#ff6b6b;--on:#240505;--butcher:#ff93ac;--market:#ff6b6b;--bakery:#e5b25c;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding-block:20px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{margin:0;font-size:1.7rem;color:var(--accent)}h2{font-size:1.15rem;margin:0}
+.sub,small{color:var(--mute)}
+button,input,select,textarea{font:inherit;color:inherit;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:10px 14px}
+button{cursor:pointer}button:focus-visible,input:focus-visible{outline:3px solid var(--accent)}
+button[aria-pressed="true"],.primary{background:var(--accent);color:var(--on);border-color:var(--accent)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-block:12px}
+.row input{flex:1;min-width:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.item{text-align:left;display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.dept{font-size:.75rem;font-weight:700}
+.price{font-size:1.25rem;font-weight:700;font-variant-numeric:tabular-nums;margin-top:auto}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-block:12px}
+table{width:100%;border-collapse:collapse;margin-block:10px}td{padding:6px 0;border-bottom:1px solid var(--line)}td+td{text-align:right;font-variant-numeric:tabular-nums}
+textarea{width:100%;min-height:90px}.item b,.item small,h2,.panel p,td{overflow-wrap:anywhere}.item{min-width:0}
+.msg{padding:10px 14px;border-radius:10px;margin-block:8px;white-space:pre-wrap;background:var(--card);border:1px solid var(--line)}
+.me{margin-left:15%;border-color:var(--accent)}
+</style>
+</head><body>
+<main>
+<h1>Scan and ask</h1>
+<div class="sub" id="count">Loading products…</div>
+<div class="row" id="tabs">
+<button data-v="shop" aria-pressed="true">Products</button>
+<button data-v="scan" aria-pressed="false">Scan barcode</button>
+</div>
+
+<section id="shop">
+<div class="row"><input id="q" placeholder="Search name, brand or barcode" aria-label="Search products"></div>
+<div class="row" id="filters"></div>
+<div id="detail"></div>
+<div class="grid" id="list"></div>
+<div class="row"><button id="more" hidden>Show more</button></div>
+</section>
+
+<section id="scan" hidden>
+<div class="panel">
+<h2>Scan a product</h2>
+<p>Point the camera at a barcode. It scans by itself.</p>
+<button type="button" class="primary" id="openCam" style="width:100%;font-size:1.15rem;padding:16px">📷 Start scanning</button>
+<div id="reader"></div>
+<form class="row" id="codeForm"><input id="code" inputmode="numeric" placeholder="Or type the barcode number" aria-label="Barcode number"><button class="primary">Find</button></form>
+<div id="scanMsg" role="status"></div>
+</div>
+<div id="scanResult"></div>
+</section>
+
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const DEPT={B:["Butcher","butcher"],S:["Supermarket","market"],K:["Bakery","bakery"]};
+let base=[],mine=[],P=[],prices={},byCode=new Map(),db=null,canEdit=false,dept="all",shown=60,open=null;
+const make=r=>({code:r[0],name:r[1],brand:r[2],dept:DEPT[r[3]]?r[3]:"S",per:r[4],kcal:r[5],sugar:r[6],protein:r[7],fat:r[8],ing:r[9],type:r[10],kosher:r[11]});
+function rebuild(){P=[...mine,...base];byCode=new Map(P.map(p=>[p.code,p]));render()}
+const priced=p=>prices[p.code]&&typeof prices[p.code].v==="number";
+const price=p=>priced(p)?"₪"+prices[p.code].v.toFixed(2)+(prices[p.code].kg?" / kg":""):"Price not set";
+const val=(v,u)=>v?esc(v)+" "+u:"Not listed";
+function card(p){
+const rows=[["Calories",val(p.kcal,"kcal")],["Sugar",val(p.sugar,"g")],["Protein",val(p.protein,"g")],["Fat",val(p.fat,"g")]];
+const x=prices[p.code]||{};
+return `<div class="panel"><div class="dept" style="color:var(--${DEPT[p.dept][1]})">${DEPT[p.dept][0]}</div><h2 dir="auto">${esc(p.name)}</h2><div dir="auto" class="sub">${esc(p.brand)}</div><div class="price">${price(p)}</div>
+${canEdit?`<form class="row priceForm" data-code="${esc(p.code)}"><input type="number" step="0.01" min="0" name="v" placeholder="Your price ₪" aria-label="Your price" value="${typeof x.v==="number"?x.v:""}"><select name="kg" aria-label="Price unit"><option value="">per item</option><option value="1"${x.kg?" selected":""}>per kg</option></select><button class="primary">Save</button><span role="status"></span></form>`:""}
+<table><tr><td><b>Nutrition ${p.per?"per 100 "+(p.per.includes("גרם")?"g":"ml"):""}</b></td><td></td></tr>${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("")}</table>
+<p><b>Ingredients and allergens</b></p><p dir="auto">${esc(p.ing)||"Not listed. Check the package."}</p>
+${p.type?`<p dir="auto">${esc(p.type)}</p>`:""}${p.kosher?`<p dir="auto"><b>Kosher:</b> ${esc(p.kosher)}</p>`:""}
+<small>Barcode: ${p.code.startsWith("own-")?"none":esc(p.code)}</small></div>`}
+function matches(q){const w=q.toLowerCase().split(/\s+/).filter(Boolean);return p=>{const t=(p.name+" "+p.brand+" "+p.code).toLowerCase();return w.every(x=>t.includes(x))}}
+function render(){
+if(!P.length)return;
+const n=P.filter(priced).length;
+$("count").textContent=P.length.toLocaleString()+" products"+(canEdit?", "+n+" with a price":"");
+$("filters").innerHTML=[["all","All"],["B","Butcher"],["S","Supermarket"],["K","Bakery"],...(canEdit?[["none","No price yet"]]:[])].map(([k,l])=>`<button data-k="${k}" aria-pressed="${k===dept}">${l}</button>`).join("");
+const m=matches($("q").value);
+const found=P.filter(p=>(dept==="all"||(dept==="none"?!priced(p):p.dept===dept))&&m(p));
+$("list").innerHTML=found.slice(0,shown).map(p=>`<button class="item" data-code="${esc(p.code)}"><span class="dept" style="color:var(--${DEPT[p.dept][1]})">${DEPT[p.dept][0]}</span><b dir="auto">${esc(p.name)}</b><small dir="auto">${esc(p.brand)}</small><span class="price">${price(p)}</span></button>`).join("")||"<p>No product matches. Try another word, in Hebrew.</p>";
+$("more").hidden=found.length<=shown}
+function refreshCards(){if(document.activeElement?.closest(".priceForm"))return;for(const id of ["detail","scanResult"]){const el=$(id),f=el.querySelector(".priceForm")||el.firstElementChild;const c=el.dataset.code;if(f&&c&&byCode.has(c))el.innerHTML=card(byCode.get(c))}}
+function show(id,p){$(id).dataset.code=p?p.code:"";$(id).innerHTML=p?card(p):""}
+$("filters").onclick=e=>{const k=e.target.dataset.k;if(!k)return;dept=k;shown=60;show("detail");render()};
+$("q").oninput=()=>{shown=60;show("detail");render()};
+$("more").onclick=()=>{shown+=60;render()};
+$("list").onclick=e=>{const b=e.target.closest("[data-code]");if(!b)return;show("detail",byCode.get(b.dataset.code));$("detail").scrollIntoView({behavior:"smooth"})};
+$("tabs").onclick=e=>{const v=e.target.dataset.v;if(!v)return;for(const b of $("tabs").children){b.setAttribute("aria-pressed",b===e.target);$(b.dataset.v).hidden=b!==e.target}};
+function find(code){
+code=code.trim();const p=byCode.get(code)||byCode.get("0"+code);
+$("scanMsg").textContent=p?"Found: "+p.name:"No product has barcode "+code+". Check the number or ask at the counter.";
+show("scanResult",p)}
+$("codeForm").onsubmit=e=>{e.preventDefault();if($("code").value.trim())find($("code").value)};
+let cam=null,starting=false;
+async function stopCam(){if(!cam)return;const c=cam;cam=null;try{await c.stop();c.clear()}catch{}$("openCam").textContent="📷 Start scanning"}
+$("openCam").onclick=async()=>{
+if(starting)return;if(cam)return stopCam();starting=true;show("scanResult");$("scanMsg").textContent="Starting the camera…";
+const F=Html5QrcodeSupportedFormats;
+try{const c=new Html5Qrcode("reader",{formatsToSupport:[F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E]});
+await c.start({facingMode:"environment"},{fps:10,qrbox:(w,h)=>({width:Math.floor(w*.9),height:Math.floor(Math.min(h*.6,180))})},code=>{if(!cam)return;navigator.vibrate?.(100);stopCam();find(code)});
+cam=c;$("openCam").textContent="Stop camera";$("scanMsg").textContent="Hold the barcode inside the box."}
+catch{$("scanMsg").textContent="The camera didn't start. Allow camera access for this site in Safari, then try again."}
+starting=false};
+$("tabs").addEventListener("click",e=>{if(e.target.dataset.v!=="scan")stopCam()});
+
+(async()=>{
+try{base=(await (await fetch("products.json")).json()).map(make)}
+catch{$("count").textContent="The product list didn't load. Reload the page.";return}
+try{const r=await fetch("prices.csv",{cache:"no-store"});if(r.ok)for(const line of (await r.text()).split("\n")){const [c,v,u]=line.split(/[,;\t]/).map(x=>x.trim());if(c&&v&&+v>=0)prices[c]={v:+v,kg:/^(kg|ק)/i.test(u||"")}}}catch{}
+rebuild()})();
+</script>
+</body></html>
