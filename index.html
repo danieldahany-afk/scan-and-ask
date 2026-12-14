@@ -89,7 +89,7 @@ input:focus-visible,button:focus-visible{outline-color:var(--yellow)}
 <form class="row" id="ask"><input id="text" data-p="ask"><button class="primary" id="send" data-t="send"></button></form>
 <small data-t="note"></small>
 </section>
-<footer><a href="tel:046262602" style="color:inherit;text-decoration:none">📞</a> <span>04-6262602</span><br><small>Photos: Speed Market online store · <a href="https://world.openfoodfacts.org" style="color:inherit">Open Food Facts</a> (CC BY-SA)</small></footer>
+<footer><a href="tel:046262602" style="color:inherit;text-decoration:none">📞</a> <span>04-6262602</span><br><small>Photos and details: Speed Market online store · Shufersal · <a href="https://world.openfoodfacts.org" style="color:inherit">Open Food Facts</a> (CC BY-SA)</small></footer>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
 <script>
@@ -111,18 +111,28 @@ const off=new Map();
 function pic(p){
 const f=pics[p.code],n=esc(p.name);
 if(f)return `<img class="pic" loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${SHOP}${encodeURIComponent(f)}" alt="${n}" onerror="this.onerror=null;this.src=NOPIC;this.classList.add('nopic')">`;
+const g=info[p.code]?.g;if(g&&g.startsWith("https://"))return `<img class="pic" loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${esc(g)}" alt="${n}" onerror="this.onerror=null;this.src=NOPIC;this.classList.add('nopic')">`;
 return `<img class="pic nopic" src="${NOPIC}" alt="" data-off="${/^\d{8,14}$/.test(p.code)?p.code:""}">`}
 function offPic(code){if(!off.has(code))off.set(code,fetch("https://world.openfoodfacts.org/api/v2/product/"+code+".json?fields=image_front_small_url").then(r=>{if(!r.ok&&r.status!==404){off.delete(code);return ""}return r.json().then(j=>j.product?.image_front_small_url||"")}).catch(()=>{off.delete(code);return ""}));return off.get(code)}
 const seen=new IntersectionObserver(es=>{for(const e of es){if(!e.isIntersecting)continue;const i=e.target;seen.unobserve(i);offPic(i.dataset.off).then(u=>{if(u.startsWith("https://")){i.src=u;i.classList.remove("nopic")}})}},{rootMargin:"200px"});
 const watch=()=>document.querySelectorAll('img[data-off]:not([data-off=""])').forEach(i=>seen.observe(i));
+const NUT={"אנרגיה":["Energy","طاقة"],"חלבונים":["Protein","بروتين"],"פחמימות":["Carbohydrates","كربوهيدرات"],"סוכרים מתוך פחמימות":["of which sugars","منها سكريات"],"סוכרים":["Sugars","سكريات"],"כפיות סוכר":["Teaspoons of sugar","ملاعق سكر"],"שומנים":["Fat","دهون"],"שומן רווי":["Saturated fat","دهون مشبعة"],"מתוכם שומן רווי":["Saturated fat","دهون مشبعة"],"חומצות שומן רוויות":["Saturated fat","دهون مشبعة"],"שומן טרנס":["Trans fat","دهون متحولة"],"חומצות שומן טרנס":["Trans fat","دهون متحولة"],"נתרן":["Sodium","صوديوم"],"כולסטרול":["Cholesterol","كوليسترول"],"סיבים תזונתיים":["Dietary fibre","ألياف غذائية"],"סידן":["Calcium","كالسيوم"]};
+const UNIT={"קל":["kcal","سعرة"],"גרם":["g","غم"],"מג":["mg","ملغم"],"מקג":["mcg","ميكروغرام"]};
+const L={en:{nut:"Nutrition",per:"per",al:"Contains",may:"May contain",mark:"Labels",brand:"Brand",size:"Size",kosher:"Kosher",type:"Type",country:"Made in",src:"Details from",warn:"Always check the package, especially for allergies and kosher."},
+he:{nut:"ערכים תזונתיים",per:"ל-",al:"מכיל",may:"עלול להכיל",mark:"סימונים",brand:"מותג",size:"גודל",kosher:"כשרות",type:"סוג",country:"ארץ ייצור",src:"המידע מתוך",warn:"תמיד לבדוק על האריזה, במיוחד אלרגנים וכשרות."},
+ar:{nut:"القيم الغذائية",per:"لكل",al:"يحتوي على",may:"قد يحتوي على",mark:"علامات",brand:"العلامة التجارية",size:"الحجم",kosher:"كوشير",type:"النوع",country:"بلد الصنع",src:"المعلومات من",warn:"تحقق دائمًا من العبوة، خاصة للحساسية والكوشير."}};
+let info={};
+const nutRow=x=>{const m=String(x).match(/^([<>~]?\s*[\d.,]+)\s*(?:(קל|גרם|מג|מקג)(?:\s+|$))?(.*)$/);if(!m)return [x,""];const i=lang==="en"?0:1,h=lang==="he";const u=m[2]?(h?m[2]:UNIT[m[2]][i]):"";return [h||!NUT[m[3]]?m[3]:NUT[m[3]][i],m[1]+(u?" "+u:"")]};
+const kcal=p=>{const r=info[p.code]?.n?.find(x=>/קל אנרגיה/.test(x));return r?nutRow(r)[1]+" / 100":""};
 function card(p){
-const rows=[["Calories",val(p.kcal,"kcal")],["Sugar",val(p.sugar,"g")],["Protein",val(p.protein,"g")],["Fat",val(p.fat,"g")]];
-const x=prices[p.code]||{};
+const x=prices[p.code]||{},d=info[p.code]||{},l=L[lang];
+const line=(k,v)=>v?`<p><b>${k}:</b> <span dir="auto">${esc(v)}</span></p>`:"";
 return `<div class="panel">${pic(p)}<div class="dept" style="color:var(--${DEPT[p.dept]})">${t(p.dept)}</div><h2 dir="auto">${esc(p.name)}</h2><div dir="auto" class="sub">${esc(p.brand)}</div><div class="price">${price(p)}</div>${prices[p.code]?.deal?`<div dir="rtl"><b>מבצע:</b> ${esc(prices[p.code].deal)}</div>`:""}
 ${canEdit?`<form class="row priceForm" data-code="${esc(p.code)}"><input type="number" step="0.01" min="0" name="v" placeholder="Your price ₪" aria-label="Your price" value="${typeof x.v==="number"?x.v:""}"><select name="kg" aria-label="Price unit"><option value="">per item</option><option value="1"${x.kg?" selected":""}>per kg</option></select><button class="primary">Save</button><span role="status"></span></form>`:""}
-${[p.kcal,p.sugar,p.protein,p.fat].some(Boolean)?`<table><tr><td><b>Nutrition ${p.per?"per 100 "+(p.per.includes("גרם")?"g":"ml"):""}</b></td><td></td></tr>${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("")}</table>`:`<p>${t("nonut")}</p>`}
-<p><b>${t("ingh")}</b></p><p dir="auto">${esc(p.ing)||t("check")}</p>
-${p.type?`<p dir="auto">${esc(p.type)}</p>`:""}${p.kosher?`<p dir="auto"><b>Kosher:</b> ${esc(p.kosher)}</p>`:""}
+${d.n?`<table><tr><td><b>${l.nut} ${l.per} <bdi>${esc(lang==="he"?d.per||"100":(d.per||"100").replace("גרם",lang==="ar"?"غم":"g").replace('מ"ל',lang==="ar"?"مل":"ml"))}</bdi></b></td><td></td></tr>${d.n.map(v=>{const r=nutRow(v);return `<tr><td dir="auto">${esc(r[0])}</td><td><bdi>${esc(r[1])}</bdi></td></tr>`}).join("")}</table>`:`<p>${t("nonut")}</p>`}
+<p><b>${t("ingh")}</b></p><p dir="auto">${esc(d.i)||t("check")}</p>
+${line(l.al,d.a)}${line(l.may,d.m)}${line(l.mark,d.h?.join(", "))}${line(l.brand,d.b)}${line(l.size,d.s)}${line(l.type,d.t)}${line(l.kosher,d.k)}${line(l.country,d.c)}
+${d.src?`<p><small>${l.src} ${d.src==="O"?"Open Food Facts":"Shufersal"}. ${l.warn}</small></p>`:""}
 <small>${t("barcode")}: ${p.code.startsWith("own-")?"none":esc(p.code)}</small></div>`}
 function matches(q){const w=q.toLowerCase().split(/\s+/).filter(Boolean);return p=>{const t=(p.name+" "+p.brand+" "+p.code).toLowerCase();return w.every(x=>t.includes(x))}}
 function render(){
@@ -132,7 +142,7 @@ $("count").textContent=P.length.toLocaleString()+" "+t("count");
 $("filters").innerHTML=["all","B","S","K"].map(k=>`<button data-k="${k}" aria-pressed="${k===dept}">${t(k)}</button>`).join("");
 const m=matches($("q").value);
 const found=P.filter(p=>(dept==="all"||(dept==="none"?!priced(p):p.dept===dept))&&m(p));
-$("list").innerHTML=found.slice(0,shown).map(p=>`<button class="item" data-code="${esc(p.code)}">${pic(p)}<span class="dept" style="color:var(--${DEPT[p.dept]})">${t(p.dept)}</span><b dir="auto">${esc(p.name)}</b><small dir="auto">${esc(p.brand)}</small><span class="price">${price(p)}</span></button>`).join("")||`<p>${t("none")}</p>`;
+$("list").innerHTML=found.slice(0,shown).map(p=>`<button class="item" data-code="${esc(p.code)}">${pic(p)}<span class="dept" style="color:var(--${DEPT[p.dept]})">${t(p.dept)}</span><b dir="auto">${esc(p.name)}</b><small dir="auto">${esc(p.brand)}</small><small>${kcal(p)}</small><span class="price">${price(p)}</span></button>`).join("")||`<p>${t("none")}</p>`;
 $("more").hidden=found.length<=shown;watch()}
 function refreshCards(){if(document.activeElement?.closest(".priceForm"))return;for(const id of ["detail","scanResult"]){const el=$(id),f=el.querySelector(".priceForm")||el.firstElementChild;const c=el.dataset.code;if(f&&c&&byCode.has(c))el.innerHTML=card(byCode.get(c))}}
 function show(id,p){$(id).dataset.code=p?p.code:"";$(id).innerHTML=p?card(p):"";watch()}
@@ -163,7 +173,9 @@ try{base=(await (await fetch("products.json")).json()).map(make)}
 catch{$("count").textContent=t("load");return}
 try{const r=await fetch("prices.csv",{cache:"no-store"});if(r.ok)for(const line of (await r.text()).split("\n")){const [c,v,u,deal]=line.split(/[,;\t]/).map(x=>x.trim());if(c&&v&&+v>=0)prices[c]={v:+v,kg:/^(kg|ק)/i.test(u||""),deal:deal||""}}}catch{}
 try{const r=await fetch("pictures.json");if(r.ok)pics=await r.json()}catch{}
-rebuild()})();
+rebuild();
+try{const r=await fetch("details.json");if(r.ok){info=await r.json();render()}}catch{}
+})();
 
 const CHAT_URL="https://scan-and-ask-chat.danieldahany.workers.dev/";
 $("chatTab").hidden=!CHAT_URL;
