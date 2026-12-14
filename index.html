@@ -100,7 +100,7 @@ const t=k=>T[lang][k];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const DEPT={B:"butcher",S:"market",K:"bakery"};
 let base=[],mine=[],P=[],prices={},byCode=new Map(),db=null,canEdit=false,dept="all",shown=60,open=null;
-const make=r=>({code:r[0],name:r[1],brand:r[2],dept:DEPT[r[3]]?r[3]:"S",per:r[4],kcal:r[5],sugar:r[6],protein:r[7],fat:r[8],ing:r[9],type:r[10],kosher:r[11]});
+const make=r=>({code:r[0],name:r[1],brand:r[2],dept:DEPT[r[3]]?r[3]:"S",per:r[4],kcal:r[5],sugar:r[6],protein:r[7],fat:r[8],ing:r[9],type:r[10],kosher:r[11],est:r[13],carbs:r[14]});
 function rebuild(){P=[...mine,...base];byCode=new Map(P.map(p=>[p.code,p]));render()}
 const priced=p=>prices[p.code]&&typeof prices[p.code].v==="number";
 const price=p=>priced(p)?"₪"+prices[p.code].v.toFixed(2)+(prices[p.code].kg?" "+t("perkg"):""):t("noprice");
@@ -118,18 +118,20 @@ const seen=new IntersectionObserver(es=>{for(const e of es){if(!e.isIntersecting
 const watch=()=>document.querySelectorAll('img[data-off]:not([data-off=""])').forEach(i=>seen.observe(i));
 const NUT={"אנרגיה":["Energy","طاقة"],"חלבונים":["Protein","بروتين"],"פחמימות":["Carbohydrates","كربوهيدرات"],"סוכרים מתוך פחמימות":["of which sugars","منها سكريات"],"סוכרים":["Sugars","سكريات"],"כפיות סוכר":["Teaspoons of sugar","ملاعق سكر"],"שומנים":["Fat","دهون"],"שומן רווי":["Saturated fat","دهون مشبعة"],"מתוכם שומן רווי":["Saturated fat","دهون مشبعة"],"חומצות שומן רוויות":["Saturated fat","دهون مشبعة"],"שומן טרנס":["Trans fat","دهون متحولة"],"חומצות שומן טרנס":["Trans fat","دهون متحولة"],"נתרן":["Sodium","صوديوم"],"כולסטרול":["Cholesterol","كوليسترول"],"סיבים תזונתיים":["Dietary fibre","ألياف غذائية"],"סידן":["Calcium","كالسيوم"]};
 const UNIT={"קל":["kcal","سعرة"],"גרם":["g","غم"],"מג":["mg","ملغم"],"מקג":["mcg","ميكروغرام"]};
-const L={en:{nut:"Nutrition",per:"per",al:"Contains",may:"May contain",mark:"Labels",brand:"Brand",size:"Size",kosher:"Kosher",type:"Type",country:"Made in",src:"Details from",warn:"Always check the package, especially for allergies and kosher."},
-he:{nut:"ערכים תזונתיים",per:"ל-",al:"מכיל",may:"עלול להכיל",mark:"סימונים",brand:"מותג",size:"גודל",kosher:"כשרות",type:"סוג",country:"ארץ ייצור",src:"המידע מתוך",warn:"תמיד לבדוק על האריזה, במיוחד אלרגנים וכשרות."},
-ar:{nut:"القيم الغذائية",per:"لكل",al:"يحتوي على",may:"قد يحتوي على",mark:"علامات",brand:"العلامة التجارية",size:"الحجم",kosher:"كوشير",type:"النوع",country:"بلد الصنع",src:"المعلومات من",warn:"تحقق دائمًا من العبوة، خاصة للحساسية والكوشير."}};
+const L={en:{est:"Estimate: typical values for this kind of food, written by AI. Not from the package.",nut:"Nutrition",per:"per",al:"Contains",may:"May contain",mark:"Labels",brand:"Brand",size:"Size",kosher:"Kosher",type:"Type",country:"Made in",src:"Details from",warn:"Always check the package, especially for allergies and kosher."},
+he:{est:"הערכה: ערכים טיפוסיים לסוג המזון הזה, שנכתבו על ידי בינה מלאכותית. לא מהאריזה.",nut:"ערכים תזונתיים",per:"ל-",al:"מכיל",may:"עלול להכיל",mark:"סימונים",brand:"מותג",size:"גודל",kosher:"כשרות",type:"סוג",country:"ארץ ייצור",src:"המידע מתוך",warn:"תמיד לבדוק על האריזה, במיוחד אלרגנים וכשרות."},
+ar:{est:"تقدير: قيم نموذجية لهذا النوع من الطعام كتبها الذكاء الاصطناعي. ليست من العبوة.",nut:"القيم الغذائية",per:"لكل",al:"يحتوي على",may:"قد يحتوي على",mark:"علامات",brand:"العلامة التجارية",size:"الحجم",kosher:"كوشير",type:"النوع",country:"بلد الصنع",src:"المعلومات من",warn:"تحقق دائمًا من العبوة، خاصة للحساسية والكوشير."}};
 let info={};
 const nutRow=x=>{const m=String(x).match(/^([<>~]?\s*[\d.,]+)\s*(?:(קל|גרם|מג|מקג)(?:\s+|$))?(.*)$/);if(!m)return [x,""];const i=lang==="en"?0:1,h=lang==="he";const u=m[2]?(h?m[2]:UNIT[m[2]][i]):"";return [h||!NUT[m[3]]?m[3]:NUT[m[3]][i],m[1]+(u?" "+u:"")]};
-const kcal=p=>{const r=info[p.code]?.n?.find(x=>/קל אנרגיה/.test(x));return r?nutRow(r)[1]+" / 100":""};
+const estRows=p=>p.est?[[p.kcal,"קל אנרגיה"],[p.protein,"גרם חלבונים"],[p.carbs,"גרם פחמימות"],[p.sugar,"גרם סוכרים מתוך פחמימות"],[p.fat,"גרם שומנים"]].map(([v,k])=>"~ "+v+" "+k):null;
+const nutOf=p=>info[p.code]?.n||estRows(p);
+const kcal=p=>{const r=nutOf(p)?.find(x=>/קל אנרגיה/.test(x));return r?nutRow(r)[1]+" / 100":""};
 function card(p){
-const x=prices[p.code]||{},d=info[p.code]||{},l=L[lang];
+const x=prices[p.code]||{},d=info[p.code]||{},l=L[lang],nut=nutOf(p),isEst=!d.n&&!!p.est;
 const line=(k,v)=>v?`<p><b>${k}:</b> <span dir="auto">${esc(v)}</span></p>`:"";
 return `<div class="panel">${pic(p)}<div class="dept" style="color:var(--${DEPT[p.dept]})">${t(p.dept)}</div><h2 dir="auto">${esc(p.name)}</h2><div dir="auto" class="sub">${esc(p.brand)}</div><div class="price">${price(p)}</div>${prices[p.code]?.deal?`<div dir="rtl"><b>מבצע:</b> ${esc(prices[p.code].deal)}</div>`:""}
 ${canEdit?`<form class="row priceForm" data-code="${esc(p.code)}"><input type="number" step="0.01" min="0" name="v" placeholder="Your price ₪" aria-label="Your price" value="${typeof x.v==="number"?x.v:""}"><select name="kg" aria-label="Price unit"><option value="">per item</option><option value="1"${x.kg?" selected":""}>per kg</option></select><button class="primary">Save</button><span role="status"></span></form>`:""}
-${d.n?`<table><tr><td><b>${l.nut} ${l.per} <bdi>${esc(lang==="he"?d.per||"100":(d.per||"100").replace("גרם",lang==="ar"?"غم":"g").replace('מ"ל',lang==="ar"?"مل":"ml"))}</bdi></b></td><td></td></tr>${d.n.map(v=>{const r=nutRow(v);return `<tr><td dir="auto">${esc(r[0])}</td><td><bdi>${esc(r[1])}</bdi></td></tr>`}).join("")}</table>`:`<p>${t("nonut")}</p>`}
+${nut?`${isEst?`<p><b>⚠️ ${l.est}</b></p>`:""}<table><tr><td><b>${l.nut} ${l.per} <bdi>${esc(lang==="he"?(d.per||p.per||"100 גרם"):(d.per||p.per||"100 גרם").replace("גרם",lang==="ar"?"غم":"g").replace('מ"ל',lang==="ar"?"مل":"ml"))}</bdi></b></td><td></td></tr>${nut.map(v=>{const r=nutRow(v);return `<tr><td dir="auto">${esc(r[0])}</td><td><bdi>${esc(r[1])}</bdi></td></tr>`}).join("")}</table>`:`<p>${t("nonut")}</p>`}
 <p><b>${t("ingh")}</b></p><p dir="auto">${esc(d.i)||t("check")}</p>
 ${line(l.al,d.a)}${line(l.may,d.m)}${line(l.mark,d.h?.join(", "))}${line(l.brand,d.b)}${line(l.size,d.s)}${line(l.type,d.t)}${line(l.kosher,d.k)}${line(l.country,d.c)}
 ${d.src?`<p><small>${l.src} ${d.src==="O"?"Open Food Facts":"Shufersal"}. ${l.warn}</small></p>`:""}
