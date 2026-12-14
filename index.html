@@ -35,6 +35,7 @@ textarea{width:100%;min-height:90px}.item b,.item small,h2,.panel p,td{overflow-
 <div class="row" id="tabs">
 <button data-v="shop" aria-pressed="true">Products</button>
 <button data-v="scan" aria-pressed="false">Scan barcode</button>
+<button data-v="chat" aria-pressed="false" id="chatTab" hidden>Ask the helper</button>
 </div>
 
 <section id="shop">
@@ -57,6 +58,11 @@ textarea{width:100%;min-height:90px}.item b,.item small,h2,.panel p,td{overflow-
 <div id="scanResult"></div>
 </section>
 
+<section id="chat" hidden>
+<div id="log"><div class="msg">Hi! Tell me what you're cooking and I'll recommend products from our shops.</div></div>
+<form class="row" id="ask"><input id="text" placeholder="Ask about food" aria-label="Your question"><button class="primary" id="send">Send</button></form>
+<small>The helper can make mistakes. For allergies and kosher, check the package.</small>
+</section>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
 <script>
@@ -117,5 +123,15 @@ try{base=(await (await fetch("products.json")).json()).map(make)}
 catch{$("count").textContent="The product list didn't load. Reload the page.";return}
 try{const r=await fetch("prices.csv",{cache:"no-store"});if(r.ok)for(const line of (await r.text()).split("\n")){const [c,v,u]=line.split(/[,;\t]/).map(x=>x.trim());if(c&&v&&+v>=0)prices[c]={v:+v,kg:/^(kg|ק)/i.test(u||"")}}}catch{}
 rebuild()})();
+
+const CHAT_URL="https://scan-and-ask-chat.danieldahany.workers.dev/";
+$("chatTab").hidden=!CHAT_URL;
+const talk=[];
+function add(text,me){const d=document.createElement("div");d.className="msg"+(me?" me":"");d.dir="auto";d.textContent=text;$("log").append(d);return d}
+$("ask").onsubmit=async e=>{e.preventDefault();const t=$("text").value.trim();if(!t||$("send").disabled)return;
+$("send").disabled=true;add(t,true);$("text").value="";const out=add("Looking through the shelves…");talk.push({role:"user",content:t});
+try{const r=await fetch(CHAT_URL,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({messages:talk.slice(-7)})});const d=await r.json();if(!d.text)throw 0;out.textContent=d.text;talk.push({role:"assistant",content:d.text})}
+catch{talk.pop();out.textContent="I couldn't answer just now. Please try again in a moment."}
+$("send").disabled=false};
 </script>
 </body></html>
